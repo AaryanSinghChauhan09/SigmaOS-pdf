@@ -1,6 +1,6 @@
 # SigmaOS-pdf
 
-PDF Viewer for SigmaOS inspired by SigmaOS Linux
+PDF Viewer for SigmaOS SigmaOS-native component
 
 - **Category:** Utilities
 - **Engine:** pdf_viewer
