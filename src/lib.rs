@@ -16,7 +16,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum PdfError {
@@ -103,7 +103,7 @@ impl PdfDoc {
         while pos + 10 < bytes.len() {
             // find " obj" preceded by numbers
             if let Some(idx) = find_obj_marker(bytes, pos) {
-                let (num, gen) = parse_obj_header_bytes(&bytes[idx..]).ok_or(PdfError::BadXref)?;
+                let (num, _gen) = parse_obj_header_bytes(&bytes[idx..]).ok_or(PdfError::BadXref)?;
                 // find endobj
                 let end_marker = b"endobj";
                 let end = find_subslice(bytes, end_marker, idx).ok_or(PdfError::Truncated)?;
@@ -120,7 +120,7 @@ impl PdfDoc {
         let mut page_objs = vec![];
         let mut page_count = 0usize;
         // find /Type /Pages with /Count
-        for (_n, obj) in &objects {
+        for obj in objects.values() {
             if contains(obj, b"/Type") && contains(obj, b"/Pages") {
                 if let Some(cnt) = extract_int_after(obj, b"/Count") {
                     page_count = cnt as usize;
@@ -141,7 +141,7 @@ impl PdfDoc {
         if page_count == 0 {
             let mut found = 0usize;
             let mut pages_count: Option<usize> = None;
-            for (_n, obj) in &objects {
+            for obj in objects.values() {
                 if let Some(content) = extract_stream(obj) {
                     let dict_end = find_subslice(obj, b"stream", 0).unwrap_or(0);
                     if let Ok(dec) = decode_stream(&content, &obj[..dict_end]) {
@@ -189,7 +189,7 @@ impl PdfDoc {
             ..Default::default()
         };
         // search all objects for /Title etc.
-        for (_n, obj) in &objects {
+        for obj in objects.values() {
             if info.title.is_none() {
                 info.title = extract_pdf_string(obj, b"/Title");
             }
@@ -366,9 +366,8 @@ fn extract_pdf_string(obj: &[u8], key: &[u8]) -> Option<String> {
     let s = String::from_utf8_lossy(rest);
     // find (string) or <hex>
     let s = s.trim_start();
-    if s.starts_with('(') {
+    if let Some(inner) = s.strip_prefix('(') {
         // literal string — find matching )
-        let inner = &s[1..];
         let end = inner.find(')')?;
         let raw = &inner[..end];
         Some(unescape_pdf_string(raw))
@@ -425,7 +424,7 @@ fn unescape_pdf_string(s: &str) -> String {
 
 fn hex_to_string(hex: &str) -> Option<String> {
     let hex: String = hex.chars().filter(|c| c.is_ascii_hexdigit()).collect();
-    if hex.len() % 2 != 0 {
+    if !hex.len().is_multiple_of(2) {
         return None;
     }
     let bytes: Vec<u8> = (0..hex.len())
@@ -442,7 +441,7 @@ fn extract_contents_refs(obj: &[u8]) -> Vec<ObjRef> {
         let rest = &obj[pos + 9..];
         let s = String::from_utf8_lossy(rest);
         // single ref
-        let mut it = s.trim_start().split_whitespace();
+        let mut it = s.split_whitespace();
         if let (Some(n), Some(g), Some(r)) = (it.next(), it.next(), it.next()) {
             if r == "R" {
                 if let (Ok(num), Ok(gen)) = (n.parse::<u32>(), g.parse::<u16>()) {
@@ -663,17 +662,17 @@ fn get_bits(data: &[u8], pos: &mut usize, n: u32) -> Result<u32, String> {
 
 fn fixed_lit_lens() -> Vec<u8> {
     let mut l = vec![0u8; 288];
-    for i in 0..144 {
-        l[i] = 8;
+    for b in l.iter_mut().take(144) {
+        *b = 8;
     }
-    for i in 144..256 {
-        l[i] = 9;
+    for b in l.iter_mut().take(256).skip(144) {
+        *b = 9;
     }
-    for i in 256..280 {
-        l[i] = 7;
+    for b in l.iter_mut().take(280).skip(256) {
+        *b = 7;
     }
-    for i in 280..288 {
-        l[i] = 8;
+    for b in l.iter_mut().take(288).skip(280) {
+        *b = 8;
     }
     l
 }
@@ -726,7 +725,7 @@ fn inflate_dynamic(data: &[u8], pos: &mut usize, out: &mut Vec<u8>) -> Result<()
     for i in 0..hclen {
         cl_lens[order[i]] = get_bits(data, pos, 3)? as u8;
     }
-    let (cc, cs) = build_huffman(&cl_lens.to_vec())?;
+    let (cc, cs) = build_huffman(&cl_lens)?;
     // decode lit+dist lengths
     let total = hlit + hdist;
     let mut lens = vec![0u8; total];
@@ -778,9 +777,10 @@ fn decode_symbol(
     let mut code = 0u32;
     let mut first = 0u32;
     let mut index = 0usize;
-    for len in 1..=15 {
-        code |= get_bits(data, pos, 1)? as u32;
-        let count = counts[len] as u32;
+    for (len, &count16) in counts.iter().enumerate().skip(1) {
+        let _ = len;
+        code |= get_bits(data, pos, 1)?;
+        let count = count16 as u32;
         if code - first < count {
             return Ok(symbols[index + (code - first) as usize]);
         }
@@ -855,12 +855,11 @@ mod tests {
         let content = b"BT /F1 12 Tf 72 720 Td (Hello World) Tj ET";
         let mut pdf = Vec::new();
         pdf.extend_from_slice(b"%PDF-1.4\n");
-        let objs: Vec<String> = vec![
+        let _objs: Vec<String> = vec![
             "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".into(),
             "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n".into(),
             "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n".into(),
-            format!("4 0 obj\n<< /Length {} >>\nstream\n", content.len())
-                .into(),
+            format!("4 0 obj\n<< /Length {} >>\nstream\n", content.len()),
             String::from_utf8_lossy(content).to_string() + "\nendstream\nendobj\n",
             "5 0 obj\n<< /Title (Test Doc) /Author (SigmaOS) /Producer (test) >>\nendobj\n".into(),
         ];
@@ -933,7 +932,7 @@ mod tests {
     #[test]
     fn multi_page_count() {
         // craft pdf with Count 3
-        let mut pdf = minimal_pdf();
+        let pdf = minimal_pdf();
         let s = String::from_utf8_lossy(&pdf).to_string();
         let s2 = s.replace("/Count 1", "/Count 3");
         let doc = PdfDoc::parse(s2.into_bytes()).unwrap();

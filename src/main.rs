@@ -68,8 +68,8 @@ fn main() {
                 .and_then(|i| rest.get(i + 1))
                 .and_then(|s| s.parse::<usize>().ok());
             let all = rest.iter().any(|s| s == "--all");
-            if all || page_arg.is_none() {
-                match doc.all_text() {
+            match (all, page_arg) {
+                (true, _) | (_, None) => match doc.all_text() {
                     Ok(pages) => {
                         for p in pages {
                             println!("--- page {} ---", p.page);
@@ -80,16 +80,14 @@ fn main() {
                         eprintln!("sigmaos-pdf: {}", e);
                         exit(1);
                     }
-                }
-            } else {
-                let n = page_arg.unwrap();
-                match doc.page_text(n.saturating_sub(1)) {
+                },
+                (false, Some(n)) => match doc.page_text(n.saturating_sub(1)) {
                     Ok(t) => println!("{}", t),
                     Err(e) => {
                         eprintln!("sigmaos-pdf: {}", e);
                         exit(1);
                     }
-                }
+                },
             }
         }
         _ => usage(),
