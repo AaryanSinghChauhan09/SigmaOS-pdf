@@ -30,12 +30,12 @@ pub enum PdfError {
 impl fmt::Display for PdfError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotPdf=>write!(f,"not a PDF file"),
-            Self::Truncated=>write!(f,"truncated PDF"),
-            Self::BadXref=>write!(f,"bad xref table"),
-            Self::Encrypted=>write!(f,"PDF is encrypted"),
-            Self::Parse(m)=>write!(f,"parse: {}",m),
-            Self::Io(m)=>write!(f,"io: {}",m),
+            Self::NotPdf => write!(f, "not a PDF file"),
+            Self::Truncated => write!(f, "truncated PDF"),
+            Self::BadXref => write!(f, "bad xref table"),
+            Self::Encrypted => write!(f, "PDF is encrypted"),
+            Self::Parse(m) => write!(f, "parse: {}", m),
+            Self::Io(m) => write!(f, "io: {}", m),
         }
     }
 }
@@ -71,7 +71,10 @@ pub struct PageText {
 
 /// A parsed indirect object reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ObjRef { pub num: u32, pub gen: u16 }
+pub struct ObjRef {
+    pub num: u32,
+    pub gen: u16,
+}
 
 /// PDF document model (lazy — objects resolved on demand).
 pub struct PdfDoc {
@@ -103,15 +106,16 @@ impl PdfDoc {
                 let (num, gen) = parse_obj_header_bytes(&bytes[idx..]).ok_or(PdfError::BadXref)?;
                 // find endobj
                 let end_marker = b"endobj";
-                let end = find_subslice(bytes, end_marker, idx)
-                    .ok_or(PdfError::Truncated)?;
+                let end = find_subslice(bytes, end_marker, idx).ok_or(PdfError::Truncated)?;
                 objects.insert(num, bytes[idx..end].to_vec());
                 pos = end + 6;
-            } else { break; }
+            } else {
+                break;
+            }
         }
         // encryption?
-        let encrypted = objects.values().any(|o| contains(o, b"/Encrypt"))
-            || text.contains("/Encrypt");
+        let encrypted =
+            objects.values().any(|o| contains(o, b"/Encrypt")) || text.contains("/Encrypt");
         // catalog → pages → count
         let mut page_objs = vec![];
         let mut page_count = 0usize;
@@ -125,12 +129,13 @@ impl PdfDoc {
         }
         // collect /Type /Page objects (not /Pages)
         for (n, obj) in &objects {
-            if contains(obj, b"/Type") && contains(obj, b"/Page")
-                && !contains(obj, b"/Pages") {
+            if contains(obj, b"/Type") && contains(obj, b"/Page") && !contains(obj, b"/Pages") {
                 page_objs.push(*n);
             }
         }
-        if page_count == 0 { page_count = page_objs.len(); }
+        if page_count == 0 {
+            page_count = page_objs.len();
+        }
         // PDF 1.5+: objects may live inside compressed object streams.
         // Fallback: decompress every stream and count page dicts.
         if page_count == 0 {
@@ -145,30 +150,39 @@ impl PdfDoc {
                         let mut idx = 0;
                         while let Some(p) = d[idx..].find("/Type") {
                             let abs = idx + p;
-                            let window = &d[abs..(abs+60).min(d.len())];
+                            let window = &d[abs..(abs + 60).min(d.len())];
                             if window.contains("/Page") && !window.contains("/Pages") {
                                 found += 1;
                             }
                             idx = abs + 5;
                         }
                         if let Some(cp) = d.find("/Count") {
-                            let after = &d[cp+6..];
-                            let num: String = after.chars()
+                            let after = &d[cp + 6..];
+                            let num: String = after
+                                .chars()
                                 .skip_while(|c| c.is_whitespace())
-                                .take_while(|c| c.is_ascii_digit()).collect();
+                                .take_while(|c| c.is_ascii_digit())
+                                .collect();
                             if let Ok(n) = num.parse::<usize>() {
-                                if n > pages_count.unwrap_or(0) { pages_count = Some(n); }
+                                if n > pages_count.unwrap_or(0) {
+                                    pages_count = Some(n);
+                                }
                             }
                         }
                     }
                 }
             }
-            if found > 0 { page_count = found; }
-            else if let Some(n) = pages_count { page_count = n; }
+            if found > 0 {
+                page_count = found;
+            } else if let Some(n) = pages_count {
+                page_count = n;
+            }
         }
         // info dict: find /Info ref in trailer, or object with /Title etc.
         let mut info = PdfInfo {
-            version, page_count, encrypted,
+            version,
+            page_count,
+            encrypted,
             file_size: data.len() as u64,
             linearized: text.contains("/Linearized"),
             tagged: text.contains("/MarkInfo") && text.contains("/Marked true"),
@@ -176,16 +190,37 @@ impl PdfDoc {
         };
         // search all objects for /Title etc.
         for (_n, obj) in &objects {
-            if info.title.is_none() { info.title = extract_pdf_string(obj, b"/Title"); }
-            if info.author.is_none() { info.author = extract_pdf_string(obj, b"/Author"); }
-            if info.subject.is_none() { info.subject = extract_pdf_string(obj, b"/Subject"); }
-            if info.keywords.is_none() { info.keywords = extract_pdf_string(obj, b"/Keywords"); }
-            if info.creator.is_none() { info.creator = extract_pdf_string(obj, b"/Creator"); }
-            if info.producer.is_none() { info.producer = extract_pdf_string(obj, b"/Producer"); }
-            if info.creation_date.is_none() { info.creation_date = extract_pdf_string(obj, b"/CreationDate"); }
-            if info.mod_date.is_none() { info.mod_date = extract_pdf_string(obj, b"/ModDate"); }
+            if info.title.is_none() {
+                info.title = extract_pdf_string(obj, b"/Title");
+            }
+            if info.author.is_none() {
+                info.author = extract_pdf_string(obj, b"/Author");
+            }
+            if info.subject.is_none() {
+                info.subject = extract_pdf_string(obj, b"/Subject");
+            }
+            if info.keywords.is_none() {
+                info.keywords = extract_pdf_string(obj, b"/Keywords");
+            }
+            if info.creator.is_none() {
+                info.creator = extract_pdf_string(obj, b"/Creator");
+            }
+            if info.producer.is_none() {
+                info.producer = extract_pdf_string(obj, b"/Producer");
+            }
+            if info.creation_date.is_none() {
+                info.creation_date = extract_pdf_string(obj, b"/CreationDate");
+            }
+            if info.mod_date.is_none() {
+                info.mod_date = extract_pdf_string(obj, b"/ModDate");
+            }
         }
-        Ok(Self { data, info, objects, page_objs })
+        Ok(Self {
+            data,
+            info,
+            objects,
+            page_objs,
+        })
     }
 
     /// Get raw object bytes by number.
@@ -194,13 +229,19 @@ impl PdfDoc {
     }
 
     /// Page count.
-    pub fn page_count(&self) -> usize { self.info.page_count }
+    pub fn page_count(&self) -> usize {
+        self.info.page_count
+    }
 
     /// Extract text from a page (0-indexed).
     pub fn page_text(&self, page: usize) -> Result<String, PdfError> {
-        let obj_num = *self.page_objs.get(page)
+        let obj_num = *self
+            .page_objs
+            .get(page)
             .ok_or_else(|| PdfError::Parse(format!("no page {}", page)))?;
-        let obj = self.objects.get(&obj_num)
+        let obj = self
+            .objects
+            .get(&obj_num)
             .ok_or_else(|| PdfError::Parse("page obj missing".into()))?;
         // find /Contents ref(s)
         let contents = extract_contents_refs(obj);
@@ -212,7 +253,9 @@ impl PdfDoc {
                     let decoded = decode_stream(&content, &stream_obj[..dict_end])?;
                     let page_str = extract_text_ops(&decoded);
                     if !page_str.is_empty() {
-                        if !text.is_empty() { text.push('\n'); }
+                        if !text.is_empty() {
+                            text.push('\n');
+                        }
                         text.push_str(&page_str);
                     }
                 }
@@ -226,7 +269,10 @@ impl PdfDoc {
         let mut out = vec![];
         for i in 0..self.page_count() {
             let t = self.page_text(i).unwrap_or_default();
-            out.push(PageText { page: i + 1, text: t });
+            out.push(PageText {
+                page: i + 1,
+                text: t,
+            });
         }
         Ok(out)
     }
@@ -243,12 +289,13 @@ fn find_obj_marker(bytes: &[u8], from: usize) -> Option<usize> {
     let mut i = from;
     while i + 8 < bytes.len() {
         // look for " obj" preceded by number
-        if bytes[i] == b' ' && i + 4 < bytes.len()
-            && &bytes[i+1..i+4] == b"obj" {
+        if bytes[i] == b' ' && i + 4 < bytes.len() && &bytes[i + 1..i + 4] == b"obj" {
             // backtrack to find "N G"
             let mut j = i;
-            while j > 0 && bytes[j-1] != b'\n' && bytes[j-1] != b'\r' { j -= 1; }
-            let line = &bytes[j..i+4];
+            while j > 0 && bytes[j - 1] != b'\n' && bytes[j - 1] != b'\r' {
+                j -= 1;
+            }
+            let line = &bytes[j..i + 4];
             if parse_obj_header(&String::from_utf8_lossy(line)).is_some() {
                 return Some(j);
             }
@@ -263,25 +310,36 @@ fn parse_obj_header(s: &str) -> Option<(u32, u16)> {
     let mut it = s.split_whitespace();
     let num: u32 = it.next()?.parse().ok()?;
     let gen: u16 = it.next()?.parse().ok()?;
-    if it.next()? != "obj" { return None; }
+    if it.next()? != "obj" {
+        return None;
+    }
     Some((num, gen))
 }
 
 fn parse_obj_header_bytes(b: &[u8]) -> Option<(u32, u16)> {
     // header is ASCII: "N G obj" up to ~20 bytes or whitespace
-    let end = b.iter().position(|&c| c == b'\n' || c == b'\r').unwrap_or(b.len().min(40));
+    let end = b
+        .iter()
+        .position(|&c| c == b'\n' || c == b'\r')
+        .unwrap_or(b.len().min(40));
     let s = String::from_utf8_lossy(&b[..end]);
     let mut it = s.split_whitespace();
     let num: u32 = it.next()?.parse().ok()?;
     let gen: u16 = it.next()?.parse().ok()?;
-    if it.next()? != "obj" { return None; }
+    if it.next()? != "obj" {
+        return None;
+    }
     Some((num, gen))
 }
 
 fn find_subslice(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
-    if hay.len() < needle.len() { return None; }
+    if hay.len() < needle.len() {
+        return None;
+    }
     for i in from..=(hay.len() - needle.len()) {
-        if &hay[i..i+needle.len()] == needle { return Some(i); }
+        if &hay[i..i + needle.len()] == needle {
+            return Some(i);
+        }
     }
     None
 }
@@ -294,8 +352,11 @@ fn extract_int_after(obj: &[u8], key: &[u8]) -> Option<i64> {
     let pos = find_subslice(obj, key, 0)?;
     let rest = &obj[pos + key.len()..];
     let s = String::from_utf8_lossy(rest);
-    let num: String = s.chars().skip_while(|c| c.is_whitespace())
-        .take_while(|c| c.is_ascii_digit() || *c == '-').collect();
+    let num: String = s
+        .chars()
+        .skip_while(|c| c.is_whitespace())
+        .take_while(|c| c.is_ascii_digit() || *c == '-')
+        .collect();
     num.parse().ok()
 }
 
@@ -313,7 +374,7 @@ fn extract_pdf_string(obj: &[u8], key: &[u8]) -> Option<String> {
         Some(unescape_pdf_string(raw))
     } else if s.starts_with('<') && !s.starts_with("<<") {
         let end = s[1..].find('>')?;
-        let hex = &s[1..1+end];
+        let hex = &s[1..1 + end];
         hex_to_string(hex)
     } else {
         // maybe indirect ref "12 0 R" — skip
@@ -340,7 +401,12 @@ fn unescape_pdf_string(s: &str) -> String {
                     let mut oct = d.to_string();
                     for _ in 0..2 {
                         if let Some(&n) = chars.peek() {
-                            if n.is_digit(8) { oct.push(n); chars.next(); } else { break; }
+                            if n.is_digit(8) {
+                                oct.push(n);
+                                chars.next();
+                            } else {
+                                break;
+                            }
                         }
                     }
                     if let Ok(v) = u8::from_str_radix(&oct, 8) {
@@ -359,9 +425,12 @@ fn unescape_pdf_string(s: &str) -> String {
 
 fn hex_to_string(hex: &str) -> Option<String> {
     let hex: String = hex.chars().filter(|c| c.is_ascii_hexdigit()).collect();
-    if hex.len() % 2 != 0 { return None; }
-    let bytes: Vec<u8> = (0..hex.len()).step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i+2], 16).ok())
+    if hex.len() % 2 != 0 {
+        return None;
+    }
+    let bytes: Vec<u8> = (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok())
         .collect::<Option<Vec<_>>>()?;
     Some(String::from_utf8_lossy(&bytes).to_string())
 }
@@ -404,8 +473,12 @@ fn extract_stream(obj: &[u8]) -> Option<Vec<u8>> {
     let pos = find_subslice(obj, b"stream", 0)?;
     let mut start = pos + 6;
     // skip EOL
-    if start < obj.len() && obj[start] == b'\r' { start += 1; }
-    if start < obj.len() && obj[start] == b'\n' { start += 1; }
+    if start < obj.len() && obj[start] == b'\r' {
+        start += 1;
+    }
+    if start < obj.len() && obj[start] == b'\n' {
+        start += 1;
+    }
     let end = find_subslice(&obj[start..], b"endstream", 0)? + start;
     Some(obj[start..end].to_vec())
 }
@@ -436,17 +509,24 @@ fn extract_text_ops(content: &[u8]) -> String {
                 let c = chars[j];
                 if c == '\\' && j + 1 < chars.len() {
                     str_content.push(c);
-                    str_content.push(chars[j+1]);
+                    str_content.push(chars[j + 1]);
                     j += 2;
                     continue;
                 }
-                if c == '(' { depth += 1; }
-                if c == ')' { depth -= 1; if depth == 0 { break; } }
+                if c == '(' {
+                    depth += 1;
+                }
+                if c == ')' {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
                 str_content.push(c);
                 j += 1;
             }
             // after string: check for Tj or ' or ] TJ
-            let after = s[j+1..].trim_start();
+            let after = s[j + 1..].trim_start();
             let op = after.split_whitespace().next().unwrap_or("");
             if op == "Tj" || after.starts_with('\'') {
                 out.push_str(&unescape_pdf_string(&str_content));
@@ -457,11 +537,18 @@ fn extract_text_ops(content: &[u8]) -> String {
             let mut j = i;
             let mut depth = 0;
             while j < chars.len() {
-                if chars[j] == '[' { depth += 1; }
-                if chars[j] == ']' { depth -= 1; if depth == 0 { break; } }
+                if chars[j] == '[' {
+                    depth += 1;
+                }
+                if chars[j] == ']' {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
                 j += 1;
             }
-            let arr = &s[i..=j.min(s.len()-1)];
+            let arr = &s[i..=j.min(s.len() - 1)];
             // extract all (strings)
             let mut k = 0;
             let ac: Vec<char> = arr.chars().collect();
@@ -473,15 +560,28 @@ fn extract_text_ops(content: &[u8]) -> String {
                     while m < ac.len() && d > 0 {
                         let c = ac[m];
                         if c == '\\' && m + 1 < ac.len() {
-                            sc.push(c); sc.push(ac[m+1]); m += 2; continue;
+                            sc.push(c);
+                            sc.push(ac[m + 1]);
+                            m += 2;
+                            continue;
                         }
-                        if c == '(' { d += 1; }
-                        if c == ')' { d -= 1; if d == 0 { break; } }
-                        sc.push(c); m += 1;
+                        if c == '(' {
+                            d += 1;
+                        }
+                        if c == ')' {
+                            d -= 1;
+                            if d == 0 {
+                                break;
+                            }
+                        }
+                        sc.push(c);
+                        m += 1;
                     }
                     out.push_str(&unescape_pdf_string(&sc));
                     k = m + 1;
-                } else { k += 1; }
+                } else {
+                    k += 1;
+                }
             }
             i = j + 1;
         } else {
@@ -495,11 +595,17 @@ fn extract_text_ops(content: &[u8]) -> String {
 /// Huffman blocks. Sufficient for most PDF FlateDecode streams.
 fn inflate(data: &[u8]) -> Result<Vec<u8>, String> {
     // zlib header: 2 bytes (CMF FLG), then deflate stream, then adler32
-    if data.len() < 2 { return Err("too short".into()); }
+    if data.len() < 2 {
+        return Err("too short".into());
+    }
     let cmf = data[0];
-    if cmf & 0x0f != 8 { return Err("not deflate".into()); }
+    if cmf & 0x0f != 8 {
+        return Err("not deflate".into());
+    }
     let fcheck = ((cmf as u16) << 8 | data[1] as u16) % 31;
-    if fcheck != 0 { return Err("bad zlib header".into()); }
+    if fcheck != 0 {
+        return Err("bad zlib header".into());
+    }
     let mut bitpos = 16usize;
     let mut out = Vec::new();
     loop {
@@ -511,14 +617,22 @@ fn inflate(data: &[u8]) -> Result<Vec<u8>, String> {
                 bitpos = (bitpos + 7) & !7;
                 let len = get_bits(data, &mut bitpos, 16)? as usize;
                 let nlen = get_bits(data, &mut bitpos, 16)? as usize;
-                if len != (!nlen & 0xffff) { return Err("bad stored len".into()); }
+                if len != (!nlen & 0xffff) {
+                    return Err("bad stored len".into());
+                }
                 let byte_pos = bitpos / 8;
-                out.extend_from_slice(&data[byte_pos..byte_pos+len]);
+                out.extend_from_slice(&data[byte_pos..byte_pos + len]);
                 bitpos += len * 8;
             }
             1 => {
                 // fixed Huffman
-                inflate_block(data, &mut bitpos, &mut out, fixed_lit_lens(), fixed_dist_lens())?;
+                inflate_block(
+                    data,
+                    &mut bitpos,
+                    &mut out,
+                    fixed_lit_lens(),
+                    fixed_dist_lens(),
+                )?;
             }
             2 => {
                 // dynamic Huffman
@@ -526,7 +640,9 @@ fn inflate(data: &[u8]) -> Result<Vec<u8>, String> {
             }
             _ => return Err("bad block type".into()),
         }
-        if bfinal == 1 { break; }
+        if bfinal == 1 {
+            break;
+        }
     }
     Ok(out)
 }
@@ -536,7 +652,9 @@ fn get_bits(data: &[u8], pos: &mut usize, n: u32) -> Result<u32, String> {
     for i in 0..n {
         let byte = *pos / 8;
         let bit = (*pos % 8) as u32;
-        if byte >= data.len() { return Err("eof".into()); }
+        if byte >= data.len() {
+            return Err("eof".into());
+        }
         v |= (((data[byte] >> bit) & 1) as u32) << i;
         *pos += 1;
     }
@@ -545,10 +663,18 @@ fn get_bits(data: &[u8], pos: &mut usize, n: u32) -> Result<u32, String> {
 
 fn fixed_lit_lens() -> Vec<u8> {
     let mut l = vec![0u8; 288];
-    for i in 0..144 { l[i] = 8; }
-    for i in 144..256 { l[i] = 9; }
-    for i in 256..280 { l[i] = 7; }
-    for i in 280..288 { l[i] = 8; }
+    for i in 0..144 {
+        l[i] = 8;
+    }
+    for i in 144..256 {
+        l[i] = 9;
+    }
+    for i in 256..280 {
+        l[i] = 7;
+    }
+    for i in 280..288 {
+        l[i] = 8;
+    }
     l
 }
 fn fixed_dist_lens() -> Vec<u8> {
@@ -558,9 +684,15 @@ fn fixed_dist_lens() -> Vec<u8> {
 fn build_huffman(lens: &[u8]) -> Result<(Vec<u16>, Vec<u16>), String> {
     // returns (counts, symbols) — canonical huffman
     let mut counts = [0u16; 16];
-    for &l in lens { if l > 0 { counts[l as usize] += 1; } }
+    for &l in lens {
+        if l > 0 {
+            counts[l as usize] += 1;
+        }
+    }
     let mut offs = [0u16; 16];
-    for i in 1..15 { offs[i+1] = offs[i] + counts[i]; }
+    for i in 1..15 {
+        offs[i + 1] = offs[i] + counts[i];
+    }
     let mut symbols = vec![0u16; lens.len()];
     for (i, &l) in lens.iter().enumerate() {
         if l > 0 {
@@ -571,8 +703,13 @@ fn build_huffman(lens: &[u8]) -> Result<(Vec<u16>, Vec<u16>), String> {
     Ok((counts.to_vec(), symbols))
 }
 
-fn inflate_block(data: &[u8], pos: &mut usize, out: &mut Vec<u8>,
-    lit_lens: Vec<u8>, dist_lens: Vec<u8>) -> Result<(), String> {
+fn inflate_block(
+    data: &[u8],
+    pos: &mut usize,
+    out: &mut Vec<u8>,
+    lit_lens: Vec<u8>,
+    dist_lens: Vec<u8>,
+) -> Result<(), String> {
     let (lc, ls) = build_huffman(&lit_lens)?;
     let (dc, ds) = build_huffman(&dist_lens)?;
     decode_symbols(data, pos, out, &lc, &ls, &dc, &ds)
@@ -582,7 +719,9 @@ fn inflate_dynamic(data: &[u8], pos: &mut usize, out: &mut Vec<u8>) -> Result<()
     let hlit = get_bits(data, pos, 5)? as usize + 257;
     let hdist = get_bits(data, pos, 5)? as usize + 1;
     let hclen = get_bits(data, pos, 4)? as usize + 4;
-    let order = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+    let order = [
+        16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
+    ];
     let mut cl_lens = [0u8; 19];
     for i in 0..hclen {
         cl_lens[order[i]] = get_bits(data, pos, 3)? as u8;
@@ -595,19 +734,31 @@ fn inflate_dynamic(data: &[u8], pos: &mut usize, out: &mut Vec<u8>) -> Result<()
     while i < total {
         let sym = decode_symbol(data, pos, &cc, &cs)?;
         match sym {
-            0..=15 => { lens[i] = sym as u8; i += 1; }
+            0..=15 => {
+                lens[i] = sym as u8;
+                i += 1;
+            }
             16 => {
                 let rep = get_bits(data, pos, 2)? as usize + 3;
-                let prev = if i > 0 { lens[i-1] } else { 0 };
-                for _ in 0..rep { lens[i] = prev; i += 1; }
+                let prev = if i > 0 { lens[i - 1] } else { 0 };
+                for _ in 0..rep {
+                    lens[i] = prev;
+                    i += 1;
+                }
             }
             17 => {
                 let rep = get_bits(data, pos, 3)? as usize + 3;
-                for _ in 0..rep { lens[i] = 0; i += 1; }
+                for _ in 0..rep {
+                    lens[i] = 0;
+                    i += 1;
+                }
             }
             18 => {
                 let rep = get_bits(data, pos, 7)? as usize + 11;
-                for _ in 0..rep { lens[i] = 0; i += 1; }
+                for _ in 0..rep {
+                    lens[i] = 0;
+                    i += 1;
+                }
             }
             _ => return Err("bad code length".into()),
         }
@@ -617,7 +768,12 @@ fn inflate_dynamic(data: &[u8], pos: &mut usize, out: &mut Vec<u8>) -> Result<()
     inflate_block(data, pos, out, lit_lens, dist_lens)
 }
 
-fn decode_symbol(data: &[u8], pos: &mut usize, counts: &[u16], symbols: &[u16]) -> Result<u16, String> {
+fn decode_symbol(
+    data: &[u8],
+    pos: &mut usize,
+    counts: &[u16],
+    symbols: &[u16],
+) -> Result<u16, String> {
     // canonical huffman decode: read bit-by-bit
     let mut code = 0u32;
     let mut first = 0u32;
@@ -635,14 +791,31 @@ fn decode_symbol(data: &[u8], pos: &mut usize, counts: &[u16], symbols: &[u16]) 
     Err("bad huffman code".into())
 }
 
-fn decode_symbols(data: &[u8], pos: &mut usize, out: &mut Vec<u8>,
-    lit_counts: &[u16], lit_syms: &[u16],
-    dist_counts: &[u16], dist_syms: &[u16]) -> Result<(), String> {
+fn decode_symbols(
+    data: &[u8],
+    pos: &mut usize,
+    out: &mut Vec<u8>,
+    lit_counts: &[u16],
+    lit_syms: &[u16],
+    dist_counts: &[u16],
+    dist_syms: &[u16],
+) -> Result<(), String> {
     // length base & extra bits
-    const LEN_BASE: [u16; 29] = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
-    const LEN_EXTRA: [u8; 29] = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
-    const DIST_BASE: [u16; 30] = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
-    const DIST_EXTRA: [u8; 30] = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+    const LEN_BASE: [u16; 29] = [
+        3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115,
+        131, 163, 195, 227, 258,
+    ];
+    const LEN_EXTRA: [u8; 29] = [
+        0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+    ];
+    const DIST_BASE: [u16; 30] = [
+        1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537,
+        2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+    ];
+    const DIST_EXTRA: [u8; 30] = [
+        0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12,
+        13, 13,
+    ];
     loop {
         let sym = decode_symbol(data, pos, lit_counts, lit_syms)?;
         match sym {
@@ -650,11 +823,17 @@ fn decode_symbols(data: &[u8], pos: &mut usize, out: &mut Vec<u8>,
             256 => break, // end of block
             257..=285 => {
                 let li = (sym - 257) as usize;
-                let len = LEN_BASE[li] as usize + get_bits(data, pos, LEN_EXTRA[li] as u32)? as usize;
+                let len =
+                    LEN_BASE[li] as usize + get_bits(data, pos, LEN_EXTRA[li] as u32)? as usize;
                 let dsym = decode_symbol(data, pos, dist_counts, dist_syms)? as usize;
-                if dsym >= 30 { return Err("bad dist sym".into()); }
-                let dist = DIST_BASE[dsym] as usize + get_bits(data, pos, DIST_EXTRA[dsym] as u32)? as usize;
-                if dist > out.len() { return Err("dist too far".into()); }
+                if dsym >= 30 {
+                    return Err("bad dist sym".into());
+                }
+                let dist = DIST_BASE[dsym] as usize
+                    + get_bits(data, pos, DIST_EXTRA[dsym] as u32)? as usize;
+                if dist > out.len() {
+                    return Err("dist too far".into());
+                }
                 let start = out.len() - dist;
                 for k in 0..len {
                     let b = out[start + k];
@@ -689,10 +868,14 @@ mod tests {
         pdf.extend_from_slice(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
         pdf.extend_from_slice(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
         pdf.extend_from_slice(b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n");
-        pdf.extend_from_slice(format!("4 0 obj\n<< /Length {} >>\nstream\n", content.len()).as_bytes());
+        pdf.extend_from_slice(
+            format!("4 0 obj\n<< /Length {} >>\nstream\n", content.len()).as_bytes(),
+        );
         pdf.extend_from_slice(content);
         pdf.extend_from_slice(b"\nendstream\nendobj\n");
-        pdf.extend_from_slice(b"5 0 obj\n<< /Title (Test Doc) /Author (SigmaOS) /Producer (test) >>\nendobj\n");
+        pdf.extend_from_slice(
+            b"5 0 obj\n<< /Title (Test Doc) /Author (SigmaOS) /Producer (test) >>\nendobj\n",
+        );
         pdf.extend_from_slice(b"trailer\n<< /Info 5 0 R >>\n%%EOF\n");
         pdf
     }
@@ -718,7 +901,10 @@ mod tests {
 
     #[test]
     fn reject_non_pdf() {
-        assert!(matches!(PdfDoc::parse(b"not a pdf".to_vec()), Err(PdfError::NotPdf)));
+        assert!(matches!(
+            PdfDoc::parse(b"not a pdf".to_vec()),
+            Err(PdfError::NotPdf)
+        ));
         assert!(matches!(PdfDoc::parse(b"".to_vec()), Err(PdfError::NotPdf)));
     }
 
@@ -803,7 +989,10 @@ mod inflate_tests {
     #[test]
     fn zlib_roundtrip() {
         // zlib.compress(b"hello world hello world"*10)
-        let c: Vec<u8> = vec![120,156,203,72,205,201,201,87,40,207,47,202,73,81,200,64,176,51,134,151,48,0,230,151,88,113];
+        let c: Vec<u8> = vec![
+            120, 156, 203, 72, 205, 201, 201, 87, 40, 207, 47, 202, 73, 81, 200, 64, 176, 51, 134,
+            151, 48, 0, 230, 151, 88, 113,
+        ];
         let out = inflate(&c).unwrap();
         assert_eq!(out.len(), 230);
         assert!(out.starts_with(b"hello"));

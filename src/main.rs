@@ -18,14 +18,19 @@ fn usage() -> ! {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.len() < 2 { usage(); }
+    if args.len() < 2 {
+        usage();
+    }
     let cmd = args[0].as_str();
     let file = &args[1];
     let rest = &args[2..];
 
     let doc = match PdfDoc::open(Path::new(file)) {
         Ok(d) => d,
-        Err(e) => { eprintln!("sigmaos-pdf: {}", e); exit(1); }
+        Err(e) => {
+            eprintln!("sigmaos-pdf: {}", e);
+            exit(1);
+        }
     };
 
     match cmd {
@@ -39,21 +44,30 @@ fn main() {
             println!("linearized: {}", i.linearized);
             println!("tagged: {}", i.tagged);
             for (k, v) in [
-                ("title", &i.title), ("author", &i.author), ("subject", &i.subject),
-                ("keywords", &i.keywords), ("creator", &i.creator),
-                ("producer", &i.producer), ("creation_date", &i.creation_date),
+                ("title", &i.title),
+                ("author", &i.author),
+                ("subject", &i.subject),
+                ("keywords", &i.keywords),
+                ("creator", &i.creator),
+                ("producer", &i.producer),
+                ("creation_date", &i.creation_date),
                 ("mod_date", &i.mod_date),
             ] {
-                if let Some(val) = v { println!("{}: {}", k, val); }
+                if let Some(val) = v {
+                    println!("{}: {}", k, val);
+                }
             }
         }
         "pages" => {
             println!("{}", doc.page_count());
         }
         "text" => {
-            let page_arg = rest.iter().position(|s| s=="--page")
-                .and_then(|i| rest.get(i+1)).and_then(|s| s.parse::<usize>().ok());
-            let all = rest.iter().any(|s| s=="--all");
+            let page_arg = rest
+                .iter()
+                .position(|s| s == "--page")
+                .and_then(|i| rest.get(i + 1))
+                .and_then(|s| s.parse::<usize>().ok());
+            let all = rest.iter().any(|s| s == "--all");
             if all || page_arg.is_none() {
                 match doc.all_text() {
                     Ok(pages) => {
@@ -62,13 +76,19 @@ fn main() {
                             println!("{}", p.text);
                         }
                     }
-                    Err(e) => { eprintln!("sigmaos-pdf: {}", e); exit(1); }
+                    Err(e) => {
+                        eprintln!("sigmaos-pdf: {}", e);
+                        exit(1);
+                    }
                 }
             } else {
                 let n = page_arg.unwrap();
                 match doc.page_text(n.saturating_sub(1)) {
                     Ok(t) => println!("{}", t),
-                    Err(e) => { eprintln!("sigmaos-pdf: {}", e); exit(1); }
+                    Err(e) => {
+                        eprintln!("sigmaos-pdf: {}", e);
+                        exit(1);
+                    }
                 }
             }
         }
