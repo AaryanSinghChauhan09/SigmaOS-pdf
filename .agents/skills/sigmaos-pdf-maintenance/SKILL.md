@@ -1,6 +1,6 @@
 ---
 name: sigmaos-pdf-maintenance
-description: Maintain SigmaOS-pdf (system): PDF reader component for SigmaOS
+description: "Maintain SigmaOS-pdf (system): PDF reader component for SigmaOS"
 ---
 
 # SigmaOS-pdf Maintenance & Parity Skill
