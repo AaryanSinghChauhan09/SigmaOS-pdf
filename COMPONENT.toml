@@ -3,7 +3,7 @@ name = "SigmaOS-pdf"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "PDF reader component for SigmaOS"
+description = "PDF inspection & text extraction"
 upstream = []
 
 [contract]
