@@ -1,6 +1,6 @@
 # SigmaOS-pdf Component Wiki
 
-PDF reader component for SigmaOS
+PDF inspection & text extraction
 
 ## Component contract
 
