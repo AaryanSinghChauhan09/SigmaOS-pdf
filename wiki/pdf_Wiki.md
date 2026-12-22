@@ -4,7 +4,7 @@ PDF inspection & text extraction
 
 ## Component contract
 
-- **Provides:** sigmapdf
+- **Provides:** `sigmapdf`
 - **Maturity:** Implemented
 - **Language:** rust
 
