@@ -3,7 +3,7 @@ name = "SigmaOS-pdf"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS sigmaos-pdf-viewer component"
+description = "PDF inspection & text extraction"
 
 [lib]
 name = "pdf"
