@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** PDF reader component for SigmaOS
+- **Description:** PDF inspection & text extraction
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-pdf` · Version `0.1.0` · Kind `common_lib` · Category `Developer Tools`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** Yes

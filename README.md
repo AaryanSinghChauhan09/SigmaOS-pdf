@@ -1,6 +1,6 @@
 # SigmaOS-pdf
 
-- **Description:** PDF reader component for SigmaOS
+- **Description:** PDF inspection & text extraction
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~1096 non-empty LOC
 - **Tests:** `tests/` present
