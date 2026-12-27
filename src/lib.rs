@@ -848,6 +848,22 @@ fn decode_symbols(
 }
 
 #[cfg(test)]
+mod inflate_tests {
+    use super::*;
+    #[test]
+    fn zlib_roundtrip() {
+        // zlib.compress(b"hello world hello world"*10)
+        let c: Vec<u8> = vec![
+            120, 156, 203, 72, 205, 201, 201, 87, 40, 207, 47, 202, 73, 81, 200, 64, 176, 51, 134,
+            151, 48, 0, 230, 151, 88, 113,
+        ];
+        let out = inflate(&c).unwrap();
+        assert_eq!(out.len(), 230);
+        assert!(out.starts_with(b"hello"));
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -980,21 +996,5 @@ mod tests {
         let content = b"BT (World) ' ET";
         let text = extract_text_ops(content);
         assert_eq!(text, "World");
-    }
-}
-
-#[cfg(test)]
-mod inflate_tests {
-    use super::*;
-    #[test]
-    fn zlib_roundtrip() {
-        // zlib.compress(b"hello world hello world"*10)
-        let c: Vec<u8> = vec![
-            120, 156, 203, 72, 205, 201, 201, 87, 40, 207, 47, 202, 73, 81, 200, 64, 176, 51, 134,
-            151, 48, 0, 230, 151, 88, 113,
-        ];
-        let out = inflate(&c).unwrap();
-        assert_eq!(out.len(), 230);
-        assert!(out.starts_with(b"hello"));
     }
 }
