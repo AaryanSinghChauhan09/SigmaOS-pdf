@@ -89,7 +89,7 @@ Section: utils
 Priority: optional
 Depends: libc6
 Description: PDF inspection & text extraction
- PDF inspection & text extraction
+ SigmaOS component: PDF inspection & text extraction
 CTL
 
 PKG_DESC="$(sed -n 's/^Description: //p' "${STAGE}/DEBIAN/control" | head -1)"
