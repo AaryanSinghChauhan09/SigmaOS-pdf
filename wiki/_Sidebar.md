@@ -1,6 +1,7 @@
 ## SigmaOS-pdf
 
 - [Home](Home.md)
+- [Development-Plan](Development-Plan.md) — SigmaOS-pdf — Development Plan
 - [omarchy-pdf-viewer_Wiki](omarchy-pdf-viewer_Wiki.md) — SigmaOS-pdf Component Wiki
 - [pdf_Wiki](pdf_Wiki.md) — SigmaOS-pdf Component Wiki
 
