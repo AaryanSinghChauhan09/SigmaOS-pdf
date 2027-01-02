@@ -61,7 +61,7 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "${STAGE}/DEBIAN" \
          "${STAGE}/usr/bin" \
          "${STAGE}/usr/share/doc/sigmaos-pdf"
-install -m 755 "target/${TARGET_SUBDIR}${PROFILE}/SigmaOS_pdf" \
+install -m 755 "target/${TARGET_SUBDIR}${PROFILE}/SigmaOS-pdf" \
         "${STAGE}/usr/bin/sigmaos-pdf"
 install -m 644 debian/copyright \
         "${STAGE}/usr/share/doc/sigmaos-pdf/copyright"
